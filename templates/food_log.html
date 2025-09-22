@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Food Log</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="calculator-container">
+        <h1>Food Log</h1>
+        <a href="{{ url_for('home') }}">Go to Calculators</a> | <a href="{{ url_for('profile') }}">Profile</a> | <a href="{{ url_for('exercise_log') }}">Exercise Log</a> | <a href="{{ url_for('weight_tracker') }}">Weight Tracker</a> | <a href="{{ url_for('logout') }}">Logout</a>
+        <hr>
+        
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        <div class="flashes">
+            {% for category, message in messages %}
+            <div class="alert alert-{{ category }}">{{ message }}</div>
+            {% endfor %}
+        </div>
+        {% endif %}
+        {% endwith %}
+
+        <h2>Today's Calorie Progress</h2>
+        <div class="calorie-progress-bar">
+            <div class="progress-fill" style="width: {{ "%.2f"|format((total_calories / daily_goal) * 100 if daily_goal > 0 and total_calories is not none else 0) }}%;"></div>
+        </div>
+        <p><strong>{{ total_calories }} / {{ daily_goal }} kcal</strong> ({{ calories_remaining }} kcal remaining)</p>
+
+        <hr>
+
+        <h2>Add Food Entry</h2>
+        <form id="food-log-form" action="{{ url_for('food_log') }}" method="POST">
+            <div class="input-group">
+                <label for="food_name_search">Search for a Food:</label>
+                <input type="text" id="food_name_search" placeholder="e.g., Apple, Chicken">
+                <div id="search-results" class="search-results"></div>
+            </div>
+
+            <div class="input-group">
+                <label for="food_name">Food Name:</label>
+                <input type="text" id="food_name" name="food_name" required readonly>
+            </div>
+            <div class="input-group">
+                <label for="calories">Calories (kcal):</label>
+                <input type="number" id="calories" name="calories" step="1" required readonly>
+            </div>
+            <div class="input-group">
+                <label for="protein">Protein (g):</label>
+                <input type="number" id="protein" name="protein" step="0.1" readonly>
+            </div>
+            <div class="input-group">
+                <label for="carbs">Carbs (g):</label>
+                <input type="number" id="carbs" name="carbs" step="0.1" readonly>
+            </div>
+            <div class="input-group">
+                <label for="fats">Fats (g):</label>
+                <input type="number" id="fats" name="fats" step="0.1" readonly>
+            </div>
+            <button type="submit">Add Food</button>
+        </form>
+
+        <hr>
+
+        <h2>Today's Food Entries</h2>
+        <div class="food-summary">
+            <p><strong>Total Calories:</strong> {{ total_calories }} kcal</p>
+            <p><strong>Total Protein:</strong> {{ "%.1f"|format(total_protein) }} g</p>
+            <p><strong>Total Carbs:</strong> {{ "%.1f"|format(total_carbs) }} g</p>
+            <p><strong>Total Fats:</strong> {{ "%.1f"|format(total_fats) }} g</p>
+        </div>
+        <ul class="food-entries-list">
+            {% for entry in entries %}
+            <li>
+                <strong>{{ entry.food_name }}</strong> - {{ entry.calories }} kcal
+                <small> (P: {{ "%.1f"|format(entry.protein or 0) }}g, C: {{ "%.1f"|format(entry.carbs or 0) }}g, F: {{ "%.1f"|format(entry.fats or 0) }}g)</small>
+            </li>
+            {% endfor %}
+        </ul>
+    </div>
+    
+    <script>
+        const searchInput = document.getElementById('food_name_search');
+        const searchResults = document.getElementById('search-results');
+        let timeout = null;
+
+        searchInput.addEventListener('keyup', () => {
+            clearTimeout(timeout);
+            timeout = setTimeout(() => {
+                const query = searchInput.value;
+                if (query.length > 2) {
+                    fetch(`/api/search_food?q=${query}`)
+                        .then(response => response.json())
+                        .then(data => {
+                            searchResults.innerHTML = '';
+                            if (data.length > 0) {
+                                data.forEach(food => {
+                                    const item = document.createElement('div');
+                                    item.classList.add('search-result-item');
+                                    item.textContent = `${food.name} (${food.calories} kcal)`;
+                                    item.addEventListener('click', () => {
+                                        document.getElementById('food_name').value = food.name;
+                                        document.getElementById('calories').value = food.calories;
+                                        document.getElementById('protein').value = food.protein;
+                                        document.getElementById('carbs').value = food.carbs;
+                                        document.getElementById('fats').value = food.fats;
+                                        searchResults.innerHTML = '';
+                                    });
+                                    searchResults.appendChild(item);
+                                });
+                            } else {
+                                searchResults.innerHTML = '<div class="no-results">No results found.</div>';
+                            }
+                        });
+                } else {
+                    searchResults.innerHTML = '';
+                }
+            }, 500);
+        });
+    </script>
+</body>
+</html>
